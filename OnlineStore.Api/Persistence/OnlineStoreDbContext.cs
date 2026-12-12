@@ -10,6 +10,8 @@ public sealed class OnlineStoreDbContext(DbContextOptions<OnlineStoreDbContext> 
     public DbSet<ProductRow> Products => Set<ProductRow>();
     public DbSet<OrderRow> Orders => Set<OrderRow>();
     public DbSet<OrderLineRow> OrderLines => Set<OrderLineRow>();
+    public DbSet<ReturnRequestRow> ReturnRequests => Set<ReturnRequestRow>();
+    public DbSet<ReturnItemRow> ReturnItems => Set<ReturnItemRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -49,6 +51,33 @@ public sealed class OnlineStoreDbContext(DbContextOptions<OnlineStoreDbContext> 
         {
             entity.HasKey(l => l.Id);
             entity.Property(l => l.ProductName).IsRequired().HasMaxLength(200);
+        });
+
+        modelBuilder.Entity<ReturnRequestRow>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Status).IsRequired().HasMaxLength(20);
+            entity.Property(r => r.DecisionNote).HasMaxLength(500);
+            entity.HasIndex(r => r.Status);   // прискорює фільтр ?status=...
+
+            // багато заявок -> одне замовлення; замовлення із заявками видалити не можна
+            entity.HasOne<OrderRow>()
+                .WithMany()
+                .HasForeignKey(r => r.OrderId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // one-to-many: одна заявка -> багато позицій; позиції видаляються разом із заявкою
+            entity.HasMany(r => r.Items)
+                .WithOne()
+                .HasForeignKey(i => i.ReturnRequestRowId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ReturnItemRow>(entity =>
+        {
+            entity.HasKey(i => i.Id);
+            entity.Property(i => i.ProductName).IsRequired().HasMaxLength(200);
+            entity.Property(i => i.Reason).IsRequired().HasMaxLength(500);
         });
     }
 }
