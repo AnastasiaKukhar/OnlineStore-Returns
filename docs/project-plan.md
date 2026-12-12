@@ -39,3 +39,133 @@
 | R5 | Для кожного товару кількість до повернення не перевищує кількість у замовленні | прикладний сервіс | 400 Bad Request |
 
 R1 і R2 це основні правила проєкту; R3–R5 це перевірки, які роблять сценарій реалістичним.
+
+## 5. Сутності та зв'язки
+
+`ReturnRequest` (заявка) містить багато `ReturnItem` (позицій). Зв'язок **один-до-багатьох**: 1 заявка → N позицій.
+Заявка посилається на замовлення `Order` з лабораторної №12 (багато заявок можуть належати одному замовленню).
+
+```mermaid
+erDiagram
+    ORDERS ||--o{ RETURN_REQUESTS : "має заявки"
+    RETURN_REQUESTS ||--o{ RETURN_ITEMS : "містить"
+
+    RETURN_REQUESTS {
+        guid Id PK
+        guid OrderId FK
+        string Status
+        string DecisionNote
+        datetime CreatedAtUtc
+        datetime DecidedAtUtc
+    }
+
+    RETURN_ITEMS {
+        guid Id PK
+        guid ReturnRequestRowId FK
+        guid ProductId
+        string ProductName
+        int Quantity
+        string Reason
+    }
+```
+
+Текстовий опис:
+
+- **ReturnRequest**: `Id`, `OrderId` (замовлення), `Status` (`Pending`, `Approved`, `Rejected`), `DecisionNote` (необов'язковий коментар до рішення), `CreatedAtUtc`, `DecidedAtUtc`.
+- **ReturnItem**: `Id`, `ProductId`, `ProductName` (копія назви на момент заявки), `Quantity`, `Reason` (причина повернення).
+
+### Життєвий цикл заявки
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending
+    Pending --> Approved : Approve (є хоча б одна позиція)
+    Pending --> Rejected : Reject
+    Approved --> [*]
+    Rejected --> [*]
+```
+
+Стани `Approved` і `Rejected` остаточні: з них немає переходів (правило R2).
+
+### Шари застосунку
+
+```text
+HTTP endpoint -> ReturnApplicationService -> ReturnRequest (domain)
+                          |
+                          v
+                 DbContext -> SQLite
+```
+
+- **Domain** (`OnlineStore.Domain`): `ReturnRequest`, `ReturnItem`, `ReturnStatus`. Тут правила R1–R3; вони перевіряються тестами без бази даних.
+- **Application service**: правила R4–R5, робота з `Order`, збереження.
+- **API** (`OnlineStore.Api`): DTO запитів і відповідей, маршрути, коди відповідей.
+- **Persistence**: класи збереження `ReturnRequestRow` і `ReturnItemRow` та міграція EF Core. Доменні класи не змінюються заради EF Core (як у лабораторній №12).
+
+## 6. API-контракт
+
+| Метод і маршрут | Призначення | Дані запиту | Успіх | Помилки |
+|---|---|---|---|---|
+| `GET /returns` | Список заявок; необов'язковий фільтр `?status=Pending` | рядок запиту `status` | 200 OK | 400 (невідомий статус) |
+| `GET /returns/{id}` | Одна заявка з позиціями | `id` у маршруті | 200 OK | 404 (заявки немає) |
+| `POST /returns` | Створити заявку | тіло: `orderId`, `items[]` | 201 Created + `Location` | 400 (некоректні дані, перевищена кількість), 404 (замовлення не знайдено), 409 (замовлення не оплачене) |
+| `POST /returns/{id}/approve` | Схвалити заявку | `id` у маршруті | 200 OK | 404, 409 (порожня заявка або рішення вже ухвалено) |
+| `POST /returns/{id}/reject` | Відхилити заявку | `id`; необов'язкове тіло `note` | 200 OK | 404, 409 (рішення вже ухвалено) |
+
+### Приклад: створення заявки
+
+```http
+POST /returns
+Content-Type: application/json
+
+{
+  "orderId": "3f2c1c9e-0000-0000-0000-000000000001",
+  "items": [
+    { "productId": "7a1d0b3e-0000-0000-0000-000000000002", "quantity": 1, "reason": "Не підійшов розмір" }
+  ]
+}
+```
+
+Відповідь `201 Created`:
+
+```json
+{
+  "id": "b8e2f0a4-0000-0000-0000-000000000003",
+  "orderId": "3f2c1c9e-0000-0000-0000-000000000001",
+  "status": "Pending",
+  "decisionNote": null,
+  "items": [
+    { "productId": "7a1d0b3e-0000-0000-0000-000000000002", "productName": "Мишка", "quantity": 1, "reason": "Не підійшов розмір" }
+  ]
+}
+```
+
+Помилки повертаються у форматі `application/problem+json` (як у лабораторній №11): `400` для некоректних даних,
+`404` для відсутнього ресурсу, `409` для конфлікту зі станом.
+
+## 7. Тести (xUnit)
+
+Планується не менше 7 тестів (мінімум для 1 студента: 4):
+
+1. `Approve_WithItems_SetsStatusApproved`: успішне схвалення.
+2. `Approve_WithoutItems_ThrowsAndKeepsPending`: порожню заявку схвалити не можна (R1), статус не змінюється.
+3. `Approve_WhenAlreadyApproved_Throws`: повторне схвалення заборонене (R2).
+4. `Reject_AfterApprove_ThrowsAndKeepsApproved`: після схвалення відхилити не можна (R2).
+5. `AddItem_WithNonPositiveQuantity_Throws` (`[Theory]`: 0, -1): некоректна кількість (R3).
+6. `AddItem_AfterDecision_Throws`: після рішення позиції додавати не можна (R3).
+7. `Create_ForUnpaidOrder_ThrowsConflict` (прикладний сервіс): повернення неоплаченого замовлення (R4).
+
+## 8. Технології та обмеження
+
+- C# 14, .NET 10, ASP.NET Core Minimal API, EF Core 10 + SQLite, xUnit, GitHub Actions.
+- Усі правила предметної області перевіряються автоматизованими тестами; сам API перевіряється вручну запитами з файлу `.http`.
+- Файли `*.db`, `*.db-shm` і `*.db-wal` не додаються до репозиторію, а міграції входять до нього.
+
+## 9. План робіт
+
+| Лабораторна | Результат |
+|---|---|
+| №13 | Цей документ, Git Issues, Pull Request з планом, тег `project-13` |
+| №14 | Доменна модель і правила, API, міграція, тести, Pull Requests, тег `project-14` |
+| №15 | GitHub Actions, README, випуск `v1.0.0` |
+
+Задачі розбито на три Git Issues (див. `docs/issues.md`).
