@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using OnlineStore.Api.Endpoints;
 using OnlineStore.Api.Persistence;
+using OnlineStore.Api.Returns;
 using OnlineStore.Domain.Application;
 using OnlineStore.Domain.Notifications;
 
@@ -14,6 +15,7 @@ builder.Services.AddProblemDetails(); // помилки у стандартно�
 // Сервіси з лабораторної №10: залежності OrderApplicationService (INotificationService, ILogger<T>) підставляє контейнер
 builder.Services.AddSingleton<INotificationService, ConsoleNotificationService>();
 builder.Services.AddTransient<OrderApplicationService>();
+builder.Services.AddScoped<ReturnApplicationService>();   // заявки на повернення (мініпроєкт); залежить від DbContext, тому Scoped
 
 // ---------- База даних: EF Core + SQLite ----------
 // AddDbContext реєструє контекст як Scoped (один на HTTP-запит); рядок підключення беремо з appsettings.json
@@ -37,5 +39,6 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
     .WithSummary("Перевірка, що API працює");
 app.MapOrderEndpoints();
 app.MapReferenceEndpoints();
+app.MapReturnEndpoints();
 
 app.Run();
