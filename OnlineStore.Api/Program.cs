@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using OnlineStore.Api.Endpoints;
+using OnlineStore.Api.Infrastructure;
 using OnlineStore.Api.Persistence;
 using OnlineStore.Api.Returns;
 using OnlineStore.Domain.Application;
@@ -10,6 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 // ---------- OpenAPI і формат помилок ----------
 builder.Services.AddOpenApi();        // генерує опис API (OpenAPI document)
 builder.Services.AddProblemDetails(); // помилки у стандартному форматі application/problem+json
+builder.Services.AddExceptionHandler<BadRequestExceptionHandler>(); // зламаний JSON у запиті -> 400, а не 500
 
 // ---------- Dependency Injection ----------
 // Сервіси з лабораторної №10: залежності OrderApplicationService (INotificationService, ILogger<T>) підставляє контейнер
