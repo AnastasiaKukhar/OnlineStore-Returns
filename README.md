@@ -2,6 +2,8 @@
 
 [![.NET CI](https://github.com/AnastasiaKukhar/OnlineStore-Returns/actions/workflows/dotnet.yml/badge.svg)](https://github.com/AnastasiaKukhar/OnlineStore-Returns/actions/workflows/dotnet.yml)
 
+**Версія: v1.0.0** ([опис випуску](docs/release-notes-v1.0.0.md))
+
 Навчальний мініпроєкт (лабораторні №13–15, курс «Сучасне програмування», група 401ТК, варіант 1: Інтернет-магазин).
 REST API на C# / .NET 10, яке дозволяє створювати заявки на повернення товарів із оплачених замовлень
 і приймати щодо них рішення. Дані зберігаються в SQLite.
