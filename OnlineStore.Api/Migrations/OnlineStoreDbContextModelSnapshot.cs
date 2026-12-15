@@ -116,6 +116,71 @@ namespace OnlineStore.Api.Migrations
                     b.ToTable("Products");
                 });
 
+            modelBuilder.Entity("OnlineStore.Api.Persistence.ReturnItemRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ReturnRequestRowId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReturnRequestRowId");
+
+                    b.ToTable("ReturnItems");
+                });
+
+            modelBuilder.Entity("OnlineStore.Api.Persistence.ReturnRequestRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DecidedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("ReturnRequests");
+                });
+
             modelBuilder.Entity("OnlineStore.Api.Persistence.OrderLineRow", b =>
                 {
                     b.HasOne("OnlineStore.Api.Persistence.OrderRow", null)
@@ -136,9 +201,32 @@ namespace OnlineStore.Api.Migrations
                     b.Navigation("Customer");
                 });
 
+            modelBuilder.Entity("OnlineStore.Api.Persistence.ReturnItemRow", b =>
+                {
+                    b.HasOne("OnlineStore.Api.Persistence.ReturnRequestRow", null)
+                        .WithMany("Items")
+                        .HasForeignKey("ReturnRequestRowId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OnlineStore.Api.Persistence.ReturnRequestRow", b =>
+                {
+                    b.HasOne("OnlineStore.Api.Persistence.OrderRow", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OnlineStore.Api.Persistence.OrderRow", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("OnlineStore.Api.Persistence.ReturnRequestRow", b =>
+                {
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

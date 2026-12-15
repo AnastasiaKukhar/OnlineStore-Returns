@@ -77,3 +77,91 @@ Content-Type: application/json
   "method": "cash",
   "account": "x"
 }
+
+###
+### ===== Заявки на повернення (мініпроєкт) =====
+
+### Оплачені замовлення (з них беруться orderId і товари; спершу виконай цей запит)
+# @name paidOrders
+GET {{baseUrl}}/orders?status=Paid
+
+### Створити заявку на повернення -> 201 + Location
+# @name createReturn
+POST {{baseUrl}}/returns
+Content-Type: application/json
+
+{
+  "orderId": "{{paidOrders.response.body.$[0].id}}",
+  "items": [
+    {
+      "productId": "{{paidOrders.response.body.$[0].items[0].productId}}",
+      "quantity": 1,
+      "reason": "Не підійшов розмір"
+    }
+  ]
+}
+
+### Список заявок -> 200
+GET {{baseUrl}}/returns
+
+### Фільтр за статусом -> 200
+GET {{baseUrl}}/returns?status=Pending
+
+### Заявка за id -> 200
+GET {{baseUrl}}/returns/{{createReturn.response.body.$.id}}
+
+### Схвалити заявку -> 200
+POST {{baseUrl}}/returns/{{createReturn.response.body.$.id}}/approve
+
+### Повторне схвалення -> 409
+POST {{baseUrl}}/returns/{{createReturn.response.body.$.id}}/approve
+
+### Відхилити вже схвалену -> 409
+POST {{baseUrl}}/returns/{{createReturn.response.body.$.id}}/reject
+Content-Type: application/json
+
+{ "note": "Запізно" }
+
+### Порожня заявка (без позицій) -> 201
+# @name emptyReturn
+POST {{baseUrl}}/returns
+Content-Type: application/json
+
+{
+  "orderId": "{{paidOrders.response.body.$[0].id}}",
+  "items": []
+}
+
+### Схвалити порожню заявку -> 409 (правило R1)
+POST {{baseUrl}}/returns/{{emptyReturn.response.body.$.id}}/approve
+
+### Відхилити порожню заявку з коментарем -> 200
+POST {{baseUrl}}/returns/{{emptyReturn.response.body.$.id}}/reject
+Content-Type: application/json
+
+{ "note": "Немає позицій" }
+
+### Заявки немає -> 404
+GET {{baseUrl}}/returns/00000000-0000-0000-0000-000000000001
+
+### Некоректні дані (кількість 0, немає причини) -> 400
+POST {{baseUrl}}/returns
+Content-Type: application/json
+
+{
+  "orderId": "{{paidOrders.response.body.$[0].id}}",
+  "items": [
+    { "productId": "{{paidOrders.response.body.$[0].items[0].productId}}", "quantity": 0, "reason": "" }
+  ]
+}
+
+### Кількість більша за замовлену -> 400 (правило R5)
+POST {{baseUrl}}/returns
+Content-Type: application/json
+
+{
+  "orderId": "{{paidOrders.response.body.$[0].id}}",
+  "items": [
+    { "productId": "{{paidOrders.response.body.$[0].items[0].productId}}", "quantity": 999, "reason": "Брак" }
+  ]
+}
